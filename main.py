@@ -1,110 +1,138 @@
 import json
+from datetime import datetime  # модуль для работы с датой и временем
 
-# Работа с файлом
 def load_tasks():
-    """Загружает список задач из JSON-файла. Возвращает список словарей."""
     try:
         with open("tasks.json", "r", encoding="utf-8") as file:
-            tasks = json.load(file)  # загружаем список задач из JSON
-            # Проверяем, что tasks - это список, и каждый элемент - словарь
+            tasks = json.load(file)  # превращаем текст JSON в список Python
+            # проверяем что это список словарей - json.load может вернуть что угодно
             if isinstance(tasks, list) and all(isinstance(t, dict) for t in tasks):
                 return tasks
-            else:
-                # Если формат не тот, начинаем с чистого списка
-                return []
-    except (FileNotFoundError, json.JSONDecodeError):
-        # Если файла нет или он повреждён - начинаем с пустого списка
-        return []
+            return []  # формат не тот - начинаем чисто
+    except FileNotFoundError:
+        return []  # файла нет - первый запуск
+    except json.JSONDecodeError:
+        return []  # файл повреждён - начинаем чисто
 
 def save_tasks(tasks):
-    """Сохраняет список задач в JSON-файл."""
     with open("tasks.json", "w", encoding="utf-8") as file:
-        # Сохраняем список задач в формате JSON с отступами для читаемости
-        json.dump(tasks, file, ensure_ascii=False, indent=2)
+        json.dump(tasks, file,
+            ensure_ascii=False,  # русский текст пишется нормально, не \u043a\u0443\u043f\u0438\u0442\u044c
+            indent=2)            # отступы чтобы файл был читаемым вручную
 
-# Вывод задач
 def print_tasks(tasks):
-    """Выводит задачи в консоль с нумерацией и статусом выполнения."""
-    if not tasks:
+    if not tasks:  # пустой список в Python это False
         print('Список пуст')
         return
-    for i, task in enumerate(tasks, 1):
+    for i, task in enumerate(tasks, 1):  # enumerate с 1 - пользователь видит нумерацию с 1
         status = " (выполнено)" if task["done"] else ""
-        print(f"{i}. {status} {task['text']}")
+        # get() чтобы старые задачи без поля "created" не вызывали KeyError
+        created = task.get("created", "нет даты")
+        print(f"{i}. {task['text']}{status} | добавлено: {created}")
 
 def main():
-    tasks = load_tasks()  # Загружаем задачи при старте
+    tasks = load_tasks()  # грузим один раз при старте, дальше работаем с переменной в памяти
 
-    # Приветственное меню программы
-    print('''Привет, это to-do list! Вот список доступных действий:
-    1 - проверить ваш список дел
-    2 - удалить что-либо из списка дел
-    3 - добавить что-либо в список дел
-    4 - пометить задачу как выполненную
+    print('''Привет, это to-do list!
+    1 - список дел
+    2 - удалить задачу
+    3 - добавить задачу
+    4 - отметить выполненной
+    5 - редактировать задачу
     0 - выйти''')
 
-    # Основной цикл программы
-    while True:
+    while True:  # бесконечный цикл, выход только через break
         operation = input('Ваше действие: ')
         try:
-            operation = int(operation)
+            operation = int(operation)  # защита от букв на верхнем уровне
 
             if operation == 0:
-                save_tasks(tasks)  # Сохраняем задачи перед выходом
+                save_tasks(tasks)
                 print("Пока!")
-                break
+                break  # единственный выход из цикла
 
-            elif operation == 1:  # Проверить список
+            elif operation == 1:
                 print_tasks(tasks)
 
-            elif operation == 2:  # Удалить задачу
+            elif operation == 2:
                 if not tasks:
                     print('Список пуст, нечего удалять.')
-                    continue
+                    continue  # возвращаемся в начало цикла
                 print_tasks(tasks)
-                remove = input('Введите номер задачи, которую вы хотите удалить: ')
+                task_number = input('Номер задачи для удаления: ')
                 try:
-                    idx = int(remove) - 1
-                    if 0 <= idx < len(tasks):
-                        removed_task = tasks.pop(idx)
+                    idx = int(task_number) - 1  # -1 потому что список с 0, пользователь видит с 1
+                    if 0 <= idx < len(tasks):   # проверка что индекс в пределах списка
+                        removed = tasks.pop(idx)  # pop удаляет и возвращает элемент
                         save_tasks(tasks)
-                        print(f"Задание '{removed_task['text']}' удалено")
+                        print(f"Удалено: '{removed['text']}'")
                     else:
                         print("Задачи с таким номером нет")
                 except ValueError:
-                    print('Ошибка: введите числовое значение')
+                    print('Ошибка: введите число')
 
-            elif operation == 3:  # Добавить задачу
-                appending = input('Какую задачу вы хотите добавить: ')
-                tasks.append({"text": appending, "done": False})
-                save_tasks(tasks)
+            elif operation == 3:
+                new_task = input('Текст задачи: ').strip()  # strip() убирает пробелы по краям
+                if not new_task:  # защита от пустого ввода - нажал Enter без текста
+                    print('Ошибка: задача не может быть пустой')
+                    continue
+                tasks.append({
+                    "text": new_task,
+                    "done": False,  # новая задача всегда невыполнена
+                    "created": datetime.now().strftime("%d.%m.%Y %H:%M")  # дата и время создания
+                })
+                save_tasks(tasks)  # сохраняем сразу после изменения
                 print("Задача добавлена!")
 
-            elif operation == 4:  # Отметить как выполненную
+            elif operation == 4:
                 if not tasks:
-                    print('Список пуст, нечего выполнять.')
+                    print('Список пуст.')
                     continue
                 print_tasks(tasks)
-                complete = input('Введите номер задачи, которую выполнили: ')
+                task_number = input('Номер выполненной задачи: ')
                 try:
-                    index = int(complete) - 1
-                    if 0 <= index < len(tasks):
-                        # Проверяем булевый флаг
-                        if not tasks[index]["done"]:
-                            tasks[index]["done"] = True
+                    idx = int(task_number) - 1
+                    if 0 <= idx < len(tasks):
+                        if not tasks[idx]["done"]:  # проверяем булевый флаг
+                            tasks[idx]["done"] = True  # меняем False на True
+                            # записываем дату выполнения
+                            tasks[idx]["completed"] = datetime.now().strftime("%d.%m.%Y %H:%M")
                             save_tasks(tasks)
-                            print(f"Задача №{index+1} выполнена!")
+                            print(f"Задача №{idx+1} выполнена!")
                         else:
-                            print("Эта задача уже была выполнена ранее.")
+                            print("Эта задача уже выполнена.")
                     else:
                         print("Задачи с таким номером не существует.")
                 except ValueError:
-                    print('Ошибка: введите числовое значение')
+                    print('Ошибка: введите число')
+
+            elif operation == 5:  # редактирование - новая операция
+                if not tasks:
+                    print('Список пуст.')
+                    continue
+                print_tasks(tasks)
+                task_number = input('Номер задачи для редактирования: ')
+                try:
+                    idx = int(task_number) - 1
+                    if 0 <= idx < len(tasks):
+                        # показываем текущий текст чтобы пользователь видел что меняет
+                        new_text = input(f'Новый текст (сейчас: {tasks[idx]["text"]}): ').strip()
+                        if not new_text:  # защита от пустого ввода
+                            print('Ошибка: текст не может быть пустым')
+                            continue
+                        tasks[idx]["text"] = new_text  # меняем текст прямо в списке по индексу
+                        save_tasks(tasks)
+                        print("Задача обновлена!")
+                    else:
+                        print("Задачи с таким номером не существует.")
+                except ValueError:
+                    print('Ошибка: введите число')
 
             else:
-                print('Ошибка: выберите действие от 0 до 4')
+                print('Ошибка: выберите действие от 0 до 5')
+
         except ValueError:
-                print('Ошибка: введите число.')
+            print('Ошибка: введите число.')
 
 if __name__ == "__main__":
     main()
